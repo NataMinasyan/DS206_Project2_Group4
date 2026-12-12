@@ -1,0 +1,68 @@
+# Usage (from the repository root):
+#   cp .env.example .env            # then edit the password
+#   docker compose --env-file .env -f docker/docker-compose.yml up -d
+#   docker compose --env-file .env -f docker/docker-compose.yml --profile app run --rm pipeline \
+#       --start_date=1996-07-01 --end_date=1998-05-31
+name: ds206-group4-order-dds
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: ${MSSQL_PLATFORM:-linux/amd64}
+    container_name: ds206-g4-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (copy .env.example)}
+    ports:
+      - "${MSSQL_PORT:-14333}:1433"   # 14333 on purpose: a local SQL Server installation usually owns 1433
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+    restart: unless-stopped
+
+  # One-shot job: applies infrastructure_initiation/*.sql once the server is healthy.
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: ${MSSQL_PLATFORM:-linux/amd64}
+    container_name: ds206-g4-sqlserver-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_HOST: sqlserver
+      MSSQL_DATABASE: ${MSSQL_DATABASE:-ORDER_DDS_DOCKER}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    volumes:
+      - ../infrastructure_initiation:/infrastructure_initiation:ro
+      - ./init_db.sh:/init_db.sh:ro
+    entrypoint: ["bash", "/init_db.sh"]
+    restart: "no"
+
+  # Optional: run the pipeline itself in a container (no local ODBC driver needed).
+  pipeline:
+    profiles: ["app"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.pipeline
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
+    environment:
+      PIPELINE_MODE: docker          # never reads [local]; talks to the compose service only
+      MSSQL_SERVER: sqlserver        # compose DNS name (inside the container 'localhost' would be the pipeline itself)
+      MSSQL_PORT: "1433"
+      MSSQL_DATABASE: ${MSSQL_DATABASE:-ORDER_DDS_DOCKER}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    volumes:
+      - ../logs:/app/logs
+      - ../data:/app/data:ro
+
+volumes:
+  sqlserver_data:
