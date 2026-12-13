@@ -490,12 +490,16 @@ class TestEnsureDatabase:
 # --------------------------------------------------------------------------- #
 class TestLogger:
     def test_no_duplicate_handlers(self):
+        # count only the pipeline's own handlers: pytest may attach its capture handlers too
+        def own_handlers(log):
+            return [h for h in log.handlers if getattr(h, "_pipeline_handler", False)]
+
         first = logger.get_logger()
-        count = len(first.handlers)
+        count = len(own_handlers(first))
         second = logger.get_logger()
-        assert first is second and count == len(second.handlers) == 2
+        assert first is second and count == len(own_handlers(second)) == 2
         logger.get_logger("tasks")
-        assert len(logging.getLogger(logger.BASE_LOGGER_NAME).handlers) == 2
+        assert len(own_handlers(logging.getLogger(logger.BASE_LOGGER_NAME))) == 2
 
     def test_child_loggers_share_the_pipeline_handlers(self):
         assert logger.get_logger("tasks").name == "dimensional_data_pipeline.tasks"
