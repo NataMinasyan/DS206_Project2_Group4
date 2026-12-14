@@ -1,0 +1,33 @@
+2026-12-14 17:38:11,311 | INFO     | - | dimensional_data_pipeline.main | Target: mode=docker server=localhost,14333 database=ORDER_DDS_DOCKER auth=sql | source: /Users/silvavardanian/DS206_Project2_Group4/data/raw_data_source.xlsx | log file: /Users/silvavardanian/DS206_Project2_Group4/logs/logs_dimensional_data_pipeline.txt
+2026-12-14 17:38:11,415 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.main | Starting run for OrderDate 1996-07-01 .. 1998-05-31
+2026-12-14 17:38:11,815 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_Categories rows_read=8 rows_inserted=8
+2026-12-14 17:38:11,835 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_Customers rows_read=91 rows_inserted=91
+2026-12-14 17:38:11,852 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_Employees rows_read=9 rows_inserted=9
+2026-12-14 17:38:12,474 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_OrderDetails rows_read=2155 rows_inserted=2155
+2026-12-14 17:38:12,543 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_Orders rows_read=830 rows_inserted=830
+2026-12-14 17:38:12,580 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_Products rows_read=77 rows_inserted=77
+2026-12-14 17:38:12,595 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_Region rows_read=4 rows_inserted=4
+2026-12-14 17:38:12,610 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_Shippers rows_read=3 rows_inserted=3
+2026-12-14 17:38:12,628 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_Suppliers rows_read=29 rows_inserted=29
+2026-12-14 17:38:12,645 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS load_staging:Staging_Raw_Territories rows_read=53 rows_inserted=53
+2026-12-14 17:38:12,654 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_Categories rows_read=8 rows_quarantined=0
+2026-12-14 17:38:12,665 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_Customers rows_read=91 rows_quarantined=0
+2026-12-14 17:38:12,674 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_Employees rows_read=9 rows_quarantined=0
+2026-12-14 17:38:12,703 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_OrderDetails rows_read=2155 rows_quarantined=0
+2026-12-14 17:38:12,730 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_Orders rows_read=830 rows_quarantined=0
+2026-12-14 17:38:12,739 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_Products rows_read=77 rows_quarantined=0
+2026-12-14 17:38:12,747 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_Region rows_read=4 rows_quarantined=0
+2026-12-14 17:38:12,754 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_Shippers rows_read=3 rows_quarantined=0
+2026-12-14 17:38:12,763 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_Suppliers rows_read=29 rows_quarantined=0
+2026-12-14 17:38:12,771 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS validate_staging:Staging_Raw_Territories rows_read=53 rows_quarantined=0
+2026-12-14 17:38:12,790 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_dim:Dim_Categories_SCD1 rows_read=8 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:12,814 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_dim:Dim_Region_SCD4 rows_read=4 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:12,837 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_dim:Dim_Territories_SCD4 rows_read=53 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:12,856 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_dim:Dim_Shippers_SCD1 rows_read=3 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:12,877 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_dim:Dim_Suppliers_SCD3 rows_read=29 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:12,898 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_dim:Dim_Employees_SCD1 rows_read=9 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:12,958 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_dim:Dim_Customers_SCD2 rows_read=91 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:12,990 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_dim:Dim_Products_SCD2 rows_read=77 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:13,289 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_fact:Fact_Orders rows_read=2155 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:13,373 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.tasks | SUCCESS update_fact_error:Fact_Error rows_read=0 rows_inserted=0 rows_updated=0 rows_deleted=0
+2026-12-14 17:38:13,378 | INFO     | 2f71f889-8885-473f-9f29-c278ca4f84b6 | dimensional_data_pipeline.main | Pipeline finished successfully
