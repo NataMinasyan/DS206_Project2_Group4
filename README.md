@@ -4,7 +4,8 @@ DS 206 Group Project #2, Group 4.
 
 A Python + SQL Server pipeline that loads the Northwind-style workbook `data/raw_data_source.xlsx` into the
 dimensional data store **ORDER_DDS**. Every run: reload staging (Orders and their OrderDetails only for
-OrderDate in `[start_date, end_date]`, both ends inclusive; the master-data sheets in full) → validate with Pydantic → update the 8 dimensions
+OrderDate in `[start_date, end_date]`, both ends inclusive; the master-data sheets in full; every staged row is stamped with the run's `execution_id`, `start_date_param` and
+`end_date_param`) → validate with Pydantic → update the 8 dimensions
 (SCD1–SCD4) → MERGE the order lines of a date window into `Fact_Orders`, and route lines whose keys do not resolve
 to `Fact_Error`. Every step is one transaction and is written to the `audit` schema and to a log file.
 

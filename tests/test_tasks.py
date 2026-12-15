@@ -68,7 +68,8 @@ def test_load_staging_success():
     df = pd.DataFrame({"RegionID": [1, 2], "RegionDescription": ["East", None]}, dtype=object)
     result = tasks.load_staging(conn, "Region", df, "Staging_Raw_Region", RUN_ID)
     assert result == {"success": True, "rows_read": 2, "rows_inserted": 2}
-    assert conn.cursor().executemany.call_args.args[1] == [(1, "East"), (2, None)]
+    assert conn.cursor().executemany.call_args.args[1] == [(1, "East", RUN_ID, None, None),
+                                                          (2, None, RUN_ID, None, None)]
     assert audit_status(conn) == ["SUCCESS"]
     conn.commit.assert_called()
 
@@ -162,3 +163,20 @@ def test_load_staging_reports_sheet_rows_as_read():
     df = pd.DataFrame({"RegionID": [1]}, dtype=object)
     result = tasks.load_staging(conn, "Region", df, "Staging_Raw_Region", RUN_ID, rows_read=4)
     assert result == {"success": True, "rows_read": 4, "rows_inserted": 1}
+
+
+def test_load_staging_stamps_every_row_with_run_and_window():
+    conn = make_conn()
+    df = pd.DataFrame({"RegionID": [1, 2]}, dtype=object)
+    tasks.load_staging(conn, "Region", df, "Staging_Raw_Region", RUN_ID, None, START, END)
+    sql, rows = conn.cursor().executemany.call_args.args
+    assert "[execution_id], [start_date_param], [end_date_param]" in sql
+    assert rows == [(1, RUN_ID, START, END), (2, RUN_ID, START, END)]
+
+
+@pytest.mark.parametrize("window", [(START, None), (None, END), (END, START)])
+def test_load_staging_rejects_bad_window(window):
+    conn = make_conn()
+    df = pd.DataFrame({"RegionID": [1]}, dtype=object)
+    assert tasks.load_staging(conn, "Region", df, "Staging_Raw_Region", RUN_ID, None, *window)["success"] is False
+    conn.cursor.assert_not_called()

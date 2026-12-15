@@ -65,7 +65,8 @@ class DimensionalDataFlow:
         steps = [
             (f"load_staging:{table}", sheet, table,
              partial(tasks.load_staging, conn, sheet, windowed.get(sheet), table, run_id,
-                     None if sheets.get(sheet) is None else len(sheets[sheet])))
+                     None if sheets.get(sheet) is None else len(sheets[sheet]),
+                     start_date, end_date))
             for sheet, table in config.STAGING_TABLES.items()
         ]
         steps += [

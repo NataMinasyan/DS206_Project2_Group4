@@ -149,20 +149,30 @@ def filter_sheets_to_window(sheets: dict, start_date, end_date) -> dict:
     return result
 
 
-def load_staging(conn, sheet_name, df, staging_table, execution_id, rows_read=None) -> dict:
+LINEAGE_COLUMNS = ("execution_id", "start_date_param", "end_date_param")
+
+
+def load_staging(conn, sheet_name, df, staging_table, execution_id, rows_read=None,
+                 start_date=None, end_date=None) -> dict:
     """Truncate a staging table and insert the rows of one Excel sheet.
 
     ``df`` holds the rows to insert (already cut to the date window for Orders and
     OrderDetails). ``rows_read`` is the row count of the whole sheet, for the audit log;
-    it defaults to ``len(df)``.
+    it defaults to ``len(df)``. Every inserted row is stamped with the run's
+    ``execution_id``, ``start_date`` and ``end_date``, so staging records which run and
+    which window it holds.
     """
     if df is None or not (sheet_name and staging_table and execution_id):
         return _invalid(f"load_staging: missing parameter (sheet={sheet_name!r}, table={staging_table!r})")
+    if (start_date is None) != (end_date is None) or (start_date and start_date > end_date):
+        return _invalid(f"load_staging: invalid window (start={start_date!r}, end={end_date!r})")
 
     def work():
         table = utils.validate_identifier(staging_table, "staging_table")
         columns = [utils.validate_identifier(column, "column") for column in df.columns]
-        rows = list(df.itertuples(index=False, name=None))
+        columns += [c for c in LINEAGE_COLUMNS if c not in columns]
+        lineage = (execution_id, start_date, end_date)
+        rows = [(*row, *lineage) for row in df.itertuples(index=False, name=None)]
         cursor = conn.cursor()
         cursor.execute(f"TRUNCATE TABLE {config.SCHEMA}.{table}")
         if rows:

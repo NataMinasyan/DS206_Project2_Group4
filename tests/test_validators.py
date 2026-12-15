@@ -665,3 +665,10 @@ class TestRealSourceData:
         result = v.validate_staging_table(conn, table, EXEC_ID, 0.2, MagicMock())
         assert result == {"success": True, "rows_read": len(source[table]), "rows_quarantined": 0, "error": None}
         cursor.executemany.assert_not_called()
+
+
+def test_run_lineage_columns_are_not_validated():
+    row = with_technical(good(TABLE, CategoryID=1, CategoryName="Cat 1"))
+    row.update(execution_id=EXEC_ID, start_date_param=dt.date(1996, 7, 1), end_date_param=dt.date(1998, 5, 31))
+    valid, invalid = v.validate_records(TABLE, [row])
+    assert invalid == [] and len(valid) == 1

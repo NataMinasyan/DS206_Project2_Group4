@@ -67,7 +67,8 @@ from pydantic import (
 # --------------------------------------------------------------------------- #
 # constants
 # --------------------------------------------------------------------------- #
-TECHNICAL_COLUMNS: Final = ("staging_raw_id_sk", "is_quarantined", "loaded_at")
+TECHNICAL_COLUMNS: Final = ("staging_raw_id_sk", "is_quarantined", "loaded_at",
+                             "execution_id", "start_date_param", "end_date_param")
 
 MIN_DATE: Final = dt.date(1900, 1, 1)
 INT_MAX: Final = 2**31 - 1  # SQL Server INT
@@ -368,7 +369,8 @@ def validate_records(staging_table: str, rows: list[dict]) -> tuple[list[dict], 
       ``{"staging_raw_id_sk", "key", "severity", "errors": [{"field", "message"}], "record"}``
       where ``record`` is the row without the technical columns.
 
-    The technical columns (staging_raw_id_sk, is_quarantined, loaded_at) are removed
+    The technical columns (staging_raw_id_sk, is_quarantined, loaded_at and the run
+    lineage columns execution_id, start_date_param, end_date_param) are removed
     before validation. If a primary key appears more than once, the first valid
     occurrence wins and later ones are rejected as CRITICAL.
     """
