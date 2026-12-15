@@ -1,0 +1,92 @@
+table Dim_Territories_SCD4
+	lineageTag: 7d37627a-e451-4d5d-9f9e-c1b93a13e77a
+
+	column Territory_DURABLE_SK
+		dataType: int64
+		formatString: 0
+		lineageTag: dc27fecc-b756-42be-915d-61f4a393d01b
+		summarizeBy: none
+		sourceColumn: Territory_DURABLE_SK
+
+		annotation SummarizationSetBy = Automatic
+
+	column TerritoryID_NK
+		dataType: string
+		lineageTag: 3b01c025-9461-42ed-b171-d07f737031e1
+		summarizeBy: none
+		sourceColumn: TerritoryID_NK
+
+		annotation SummarizationSetBy = Automatic
+
+	column SOR_SK_FK
+		dataType: int64
+		formatString: 0
+		lineageTag: 58ada50b-dabb-4bc2-95ac-25d1c69eb97f
+		summarizeBy: sum
+		sourceColumn: SOR_SK_FK
+
+		annotation SummarizationSetBy = Automatic
+
+	column TerritoryDescription
+		dataType: string
+		lineageTag: 89aa776e-df7c-49ab-83fe-cd65f1d8e3a7
+		summarizeBy: none
+		sourceColumn: TerritoryDescription
+
+		annotation SummarizationSetBy = Automatic
+
+	column TerritoryCode
+		dataType: string
+		lineageTag: 90349eff-48fc-4e46-b6db-597390916299
+		summarizeBy: none
+		sourceColumn: TerritoryCode
+
+		annotation SummarizationSetBy = Automatic
+
+	column RegionID_NK
+		dataType: int64
+		formatString: 0
+		lineageTag: 16ac2216-a3e6-4bcf-9d8c-cb4c02c3bfc7
+		summarizeBy: none
+		sourceColumn: RegionID_NK
+
+		annotation SummarizationSetBy = Automatic
+
+	column staging_raw_id_nk
+		dataType: int64
+		formatString: 0
+		lineageTag: 91f4792c-5143-485e-a9ec-08ae4c4811b6
+		summarizeBy: sum
+		sourceColumn: staging_raw_id_nk
+
+		annotation SummarizationSetBy = Automatic
+
+	column created_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: a501ec8a-3c0e-43ba-a8d2-f60ed716f1ff
+		summarizeBy: none
+		sourceColumn: created_at
+
+		annotation SummarizationSetBy = Automatic
+
+	column updated_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 6a4c4ba5-4216-476e-ba71-9749e7c8dc93
+		summarizeBy: none
+		sourceColumn: updated_at
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Dim_Territories_SCD4 = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("192.168.64.1,14333", "ORDER_DDS_DOCKER"),
+				    dbo_Dim_Territories_SCD4 = Source{[Schema="dbo",Item="Dim_Territories_SCD4"]}[Data]
+				in
+				    dbo_Dim_Territories_SCD4
+
+	annotation PBI_ResultType = Table
+

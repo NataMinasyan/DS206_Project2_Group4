@@ -1,0 +1,159 @@
+table Fact_Error
+	lineageTag: 1010e667-cf6a-49cb-b252-31eb10a49a0d
+
+	column Fact_Error_SK
+		dataType: int64
+		formatString: 0
+		lineageTag: 404e0ca1-582e-4af7-a2c9-b0e3853f4cc0
+		summarizeBy: sum
+		sourceColumn: Fact_Error_SK
+
+		annotation SummarizationSetBy = Automatic
+
+	column OrderID_NK
+		dataType: int64
+		formatString: 0
+		lineageTag: 2cc97aab-7c88-4b27-942f-a1258040504b
+		summarizeBy: sum
+		sourceColumn: OrderID_NK
+
+		annotation SummarizationSetBy = Automatic
+
+	column ProductID_NK
+		dataType: int64
+		formatString: 0
+		lineageTag: d230c0b9-bab4-442f-8f03-5c179ef3a73d
+		summarizeBy: sum
+		sourceColumn: ProductID_NK
+
+		annotation SummarizationSetBy = Automatic
+
+	column CustomerID_NK
+		dataType: string
+		lineageTag: 9fca52bd-fcbb-42a8-aa96-651f79041316
+		summarizeBy: none
+		sourceColumn: CustomerID_NK
+
+		annotation SummarizationSetBy = Automatic
+
+	column EmployeeID_NK
+		dataType: int64
+		formatString: 0
+		lineageTag: 46fa2afe-d8e8-4398-b59f-f7bc9d94e49a
+		summarizeBy: sum
+		sourceColumn: EmployeeID_NK
+
+		annotation SummarizationSetBy = Automatic
+
+	column ShipVia_NK
+		dataType: int64
+		formatString: 0
+		lineageTag: 82eb7f90-df7c-4a35-aac3-e5666820f48c
+		summarizeBy: sum
+		sourceColumn: ShipVia_NK
+
+		annotation SummarizationSetBy = Automatic
+
+	column TerritoryID_NK
+		dataType: string
+		lineageTag: e84c0ce2-a426-43a8-936a-ddc6f165d18c
+		summarizeBy: none
+		sourceColumn: TerritoryID_NK
+
+		annotation SummarizationSetBy = Automatic
+
+	column OrderDate
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 84f56f5b-c212-44db-a1bd-fe48063cfaf5
+		summarizeBy: none
+		sourceColumn: OrderDate
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column UnitPrice
+		dataType: double
+		lineageTag: a918387f-e83c-4aa1-8fb0-02228fae2462
+		summarizeBy: sum
+		sourceColumn: UnitPrice
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: 919cb63b-371f-4864-bb7a-70cfd5a10386
+		summarizeBy: sum
+		sourceColumn: Quantity
+
+		annotation SummarizationSetBy = Automatic
+
+	column Discount
+		dataType: double
+		lineageTag: 43bc59ce-9d52-4d69-b4bb-ff93c6209f4c
+		summarizeBy: sum
+		sourceColumn: Discount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column error_reason
+		dataType: string
+		lineageTag: 5f47e0ef-627c-4773-beae-092939bd3526
+		summarizeBy: none
+		sourceColumn: error_reason
+
+		annotation SummarizationSetBy = Automatic
+
+	column SOR_SK_FK
+		dataType: int64
+		formatString: 0
+		lineageTag: 3eddfa6c-84a6-49a2-ad40-16dc010c7fbe
+		summarizeBy: sum
+		sourceColumn: SOR_SK_FK
+
+		annotation SummarizationSetBy = Automatic
+
+	column staging_raw_id_sk
+		dataType: int64
+		formatString: 0
+		lineageTag: 7a90e920-c0d5-41cd-9c0f-967cd75c8b2f
+		summarizeBy: sum
+		sourceColumn: staging_raw_id_sk
+
+		annotation SummarizationSetBy = Automatic
+
+	column created_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: be80f1ce-d361-4550-b3d9-5ecacfc1464b
+		summarizeBy: none
+		sourceColumn: created_at
+
+		annotation SummarizationSetBy = Automatic
+
+	column updated_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: d4bc5cc2-ca56-4ac9-8909-2fee4d7b09b2
+		summarizeBy: none
+		sourceColumn: updated_at
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Fact_Error = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("192.168.64.1,14333", "ORDER_DDS_DOCKER"),
+				    dbo_Fact_Error = Source{[Schema="dbo",Item="Fact_Error"]}[Data]
+				in
+				    dbo_Fact_Error
+
+	annotation PBI_ResultType = Table
+

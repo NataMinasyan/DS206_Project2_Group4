@@ -30,7 +30,9 @@ SELECT  od.staging_raw_id_sk,
         od.OrderID, od.ProductID,
         od.UnitPrice, od.Quantity, od.Discount,
         o.OrderID AS order_found,
-        o.CustomerID, o.EmployeeID, o.ShipVia, o.TerritoryID, o.OrderDate,
+        qo.OrderID AS order_quarantined,
+        o.CustomerID, o.EmployeeID, o.ShipVia, o.TerritoryID,
+        COALESCE(o.OrderDate, qo.OrderDate) AS OrderDate,
         cus.Customer_TABLE_SK,
         prd.Product_TABLE_SK,
         emp.Employee_DURABLE_SK,
@@ -40,6 +42,12 @@ INTO    #error_lines
 FROM        {database}.{schema}.Staging_Raw_OrderDetails AS od
 LEFT JOIN   {database}.{schema}.Staging_Raw_Orders       AS o
         ON  o.OrderID = od.OrderID AND o.is_quarantined = 0
+-- the order exists but failed validation: report it as quarantined (not "not found")
+-- and use its date, so the line belongs to that order's window only
+OUTER APPLY (SELECT TOP 1 q.OrderID, q.OrderDate
+             FROM   {database}.{schema}.Staging_Raw_Orders AS q
+             WHERE  o.OrderID IS NULL AND q.OrderID = od.OrderID AND q.is_quarantined = 1
+             ORDER BY q.staging_raw_id_sk) AS qo
 LEFT JOIN   {database}.{schema}.Dim_Customers_SCD2       AS cus
         ON  cus.CustomerID_NK = o.CustomerID AND cus.IsCurrent = 1
 LEFT JOIN   {database}.{schema}.Dim_Products_SCD2        AS prd
@@ -51,7 +59,9 @@ LEFT JOIN   {database}.{schema}.Dim_Shippers_SCD1        AS shp
 LEFT JOIN   {database}.{schema}.Dim_Territories_SCD4     AS ter
         ON  ter.TerritoryID_NK = o.TerritoryID
 WHERE   od.is_quarantined = 0
-  AND  (o.OrderID IS NULL OR o.OrderDate BETWEEN @start_date AND @end_date);
+  AND  (o.OrderDate BETWEEN @start_date AND @end_date                         -- valid order in the window
+        OR (o.OrderID IS NULL AND (qo.OrderDate IS NULL                       -- no order, or a quarantined
+                                   OR qo.OrderDate BETWEEN @start_date AND @end_date)));  -- one in the window
 
 /* 2. build the reason; keep only lines with at least one failed lookup */
 DROP TABLE IF EXISTS #error_src;
@@ -63,7 +73,9 @@ FROM (
             l.CustomerID, l.EmployeeID, l.ShipVia, l.TerritoryID, l.OrderDate,
             l.UnitPrice, l.Quantity, l.Discount,
             CAST(CONCAT_WS(';',
-                CASE WHEN l.order_found IS NULL
+                CASE WHEN l.order_found IS NULL AND l.order_quarantined IS NOT NULL
+                     THEN 'ORDER_QUARANTINED:' + CAST(l.OrderID AS NVARCHAR(20)) END,
+                CASE WHEN l.order_found IS NULL AND l.order_quarantined IS NULL
                      THEN 'ORDER_NOT_FOUND:' + CAST(l.OrderID AS NVARCHAR(20)) END,
                 CASE WHEN l.order_found IS NOT NULL AND l.Customer_TABLE_SK IS NULL
                      THEN 'CUSTOMER_NOT_FOUND:' + ISNULL(l.CustomerID, 'NULL') END,

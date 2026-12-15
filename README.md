@@ -3,7 +3,9 @@
 DS 206 Group Project #2, Group 4.
 
 A Python + SQL Server pipeline that loads the Northwind-style workbook `data/raw_data_source.xlsx` into the
-dimensional data store **ORDER_DDS**. Every run: reload staging → validate with Pydantic → update the 8 dimensions
+dimensional data store **ORDER_DDS**. Every run: reload staging (Orders and their OrderDetails only for
+OrderDate in `[start_date, end_date]`, both ends inclusive; the master-data sheets in full; every staged row is stamped with the run's `execution_id`, `start_date_param` and
+`end_date_param`) → validate with Pydantic → update the 8 dimensions
 (SCD1–SCD4) → MERGE the order lines of a date window into `Fact_Orders`, and route lines whose keys do not resolve
 to `Fact_Error`. Every step is one transaction and is written to the `audit` schema and to a log file.
 
@@ -45,10 +47,10 @@ Anahit (anazaretian): tasks, flow, config.
 | `Dim_Customers_SCD2` | SCD2 | `Customer_TABLE_SK` (one per version), `Customer_DURABLE_SK` (one per customer), `CustomerID_NK`, `ValidFrom` / `ValidTo` (NULL = current) / `IsCurrent`; all attributes tracked |
 | `Dim_Employees_SCD1` | SCD1 with delete | `Employee_DURABLE_SK`, `EmployeeID_NK`, `ReportsTo_NK` |
 | `Dim_Products_SCD2` | SCD2 | `Product_TABLE_SK`, `Product_DURABLE_SK`, `ProductID_NK`; tracked: ProductName, SupplierID_NK, CategoryID_NK, QuantityPerUnit, UnitPrice, Discontinued |
-| `Dim_Region_SCD4` | SCD4 | current table + `Dim_Region_SCD4_History` (old state, `ValidFrom` / `ValidTo`) |
+| `Dim_Region_SCD4` | SCD4 with delete (a removed member is archived to history, then deleted) | current table + `Dim_Region_SCD4_History` (old state, `ValidFrom` / `ValidTo`) |
 | `Dim_Shippers_SCD1` | SCD1 with delete | `Shipper_DURABLE_SK`, `ShipperID_NK` |
 | `Dim_Suppliers_SCD3` | SCD3 with delete | tracked attribute **City**: `City_Current`, `City_Prior`, `City_Prior_ValidTo` (yyyymmdd) |
-| `Dim_Territories_SCD4` | SCD4 | current table + `Dim_Territories_SCD4_History`; `TerritoryID_NK` is text (`01581`) |
+| `Dim_Territories_SCD4` | SCD4 with delete (a removed member is archived to history, then deleted) | current table + `Dim_Territories_SCD4_History`; `TerritoryID_NK` is text (`01581`) |
 | `Dim_Date` | static calendar | `Date_SK` = yyyymmdd, 1900-01-01 … 9999-12-31, generated once by the DDL |
 | `Dim_SOR` | lineage | one row per staging table; every dimension / fact row points to it (`SOR_SK_FK`) |
 | `Fact_Orders` | SNAPSHOT | grain = one order line (`OrderID_NK` + `ProductID_NK`, unique); see below |
@@ -245,6 +247,17 @@ rejected; text length is capped at the staging column size.
 
 Batch rule: a primary key may appear only once per staging table; the first valid occurrence wins.
 
+Validation runs **step by step**, and a step only runs if the steps before it passed:
+
+| Step | Where | Checks | On failure |
+|---|---|---|---|
+| 1 COLUMNS | `load_staging`, before staging is touched | the sheet has exactly the model's columns | load task FAILED, run stops, staging keeps its previous content |
+| 2 TYPES | `load_staging`, before staging is touched | every non-empty cell has its column's type (whole number, number, date, text, true/false) | load task FAILED with row, column and value; run stops |
+| 3 RULES | `validate_staging` | required values, formats, ranges, cross-field rules (Pydantic) | row quarantined, `error_details.step = "RULES"` |
+| 4 KEYS | `validate_staging` | duplicate primary keys among rows that passed step 3 | row quarantined, `error_details.step = "KEYS"` |
+
+After steps 3–4 the batch halts if more than `max_invalid_ratio` of the rows are invalid.
+
 **Severity and handling**
 
 | Case | Severity | What happens |
@@ -382,6 +395,14 @@ that have been fixed by a later load (self-healing). Each order line is therefor
 identifiers matching `^[A-Za-z_][A-Za-z0-9_]*$`; all values are passed as bound parameters.
 
 ---
+
+## 11. Power BI dashboard (bonus)
+
+`powerbi/group4_dashboard.pbip` (Power BI Desktop project) reads `ORDER_DDS_DOCKER` from the Docker SQL Server
+(port 14333; change the server in Transform data → Data source settings if yours differs). Pages:
+**Sales overview**, **Products & suppliers**, **Employees & shipping**, plus three drillthrough pages
+(Customer country, Supplier, Shipper detail). Previews: `powerbi/page1_sales_overview.png`,
+`powerbi/page2_products_suppliers.png`, `powerbi/page3_employees_shipping.png`.
 
 ## 10. Troubleshooting
 

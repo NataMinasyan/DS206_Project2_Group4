@@ -46,13 +46,28 @@ than tab/CR/LF are rejected; text length is capped at the staging column size)
 
 Batch-wide rule: a primary key may appear only once per staging table. The first valid
 occurrence wins, later ones are CRITICAL duplicates.
+
+Validation runs step by step; a step only runs when the steps before it passed
+-------------------------------------------------------------------------------
+1. COLUMNS (``check_columns``, in ``load_staging`` before staging is touched): the sheet
+   must have exactly the model's columns. Any missing or unknown column fails the load
+   task, so the run stops and staging keeps its previous content.
+2. TYPES (``check_column_types``, same place): every non-empty cell must have the
+   column's type (int, decimal, date, text, bool). A single wrong type fails the load
+   task, so the run stops. Empty cells are left to step 3.
+3. RULES (``validate_records``): the Pydantic model checks required values, formats,
+   ranges and cross-field rules. Bad rows are quarantined (step ``RULES``).
+4. KEYS (``validate_records``): duplicate primary keys among the rows that passed
+   step 3 are quarantined (step ``KEYS``).
+Then the batch is halted if the invalid share is above ``max_invalid_ratio``.
 """
 import datetime as dt
 import json
 import logging
 import re
+import types
 from decimal import Decimal
-from typing import Annotated, Any, Callable, ClassVar, Final, Optional
+from typing import Annotated, Any, Callable, ClassVar, Final, Optional, Union, get_args, get_origin
 
 from pydantic import (
     AfterValidator,
@@ -67,7 +82,8 @@ from pydantic import (
 # --------------------------------------------------------------------------- #
 # constants
 # --------------------------------------------------------------------------- #
-TECHNICAL_COLUMNS: Final = ("staging_raw_id_sk", "is_quarantined", "loaded_at")
+TECHNICAL_COLUMNS: Final = ("staging_raw_id_sk", "is_quarantined", "loaded_at",
+                             "execution_id", "start_date_param", "end_date_param")
 
 MIN_DATE: Final = dt.date(1900, 1, 1)
 INT_MAX: Final = 2**31 - 1  # SQL Server INT
@@ -344,7 +360,72 @@ MODELS: dict[str, type[StagingModel]] = {
 
 
 # --------------------------------------------------------------------------- #
-# validation of a batch of rows
+# steps 1 and 2: columns and types (run on the sheet, before staging is loaded)
+# --------------------------------------------------------------------------- #
+STEP_COLUMNS: Final = "COLUMNS"
+STEP_TYPES: Final = "TYPES"
+STEP_RULES: Final = "RULES"
+STEP_KEYS: Final = "KEYS"
+
+
+def _base_type(annotation: Any) -> type:
+    """``Optional[Annotated[int, ...]]`` -> ``int``."""
+    while True:
+        origin = get_origin(annotation)
+        if origin is Annotated:
+            annotation = get_args(annotation)[0]
+        elif origin in (Union, types.UnionType):
+            annotation = next(arg for arg in get_args(annotation) if arg is not type(None))
+        else:
+            return annotation
+
+
+def _type_ok(value: Any, expected: type) -> bool:
+    if isinstance(value, bool):
+        return expected is bool
+    if expected is int:
+        return isinstance(value, int) or (isinstance(value, float) and value.is_integer())
+    if expected is Decimal:
+        return isinstance(value, (int, float, Decimal))
+    if expected is dt.date:
+        if isinstance(value, dt.datetime):
+            return value.time() == dt.time(0)
+        return isinstance(value, dt.date)
+    return isinstance(value, expected)
+
+
+_TYPE_NAMES: Final = {int: "whole number", Decimal: "number", dt.date: "date", str: "text", bool: "true/false"}
+
+
+def check_columns(staging_table: str, columns) -> list[str]:
+    """Step 1. Return problems such as ``missing column OrderDate`` (empty = OK)."""
+    expected = list(MODELS[staging_table].model_fields)
+    present = [c for c in columns if c not in TECHNICAL_COLUMNS]
+    problems = [f"missing column {c}" for c in expected if c not in present]
+    problems += [f"unknown column {c}" for c in present if c not in expected]
+    return problems
+
+
+def check_column_types(staging_table: str, df) -> list[dict]:
+    """Step 2. One item per non-empty cell whose type does not match its column.
+
+    Items are ``{"row", "column", "value", "expected"}``; ``row`` is the Excel row number
+    (header = row 1). Empty cells pass: required values are checked in step 3.
+    """
+    issues: list[dict] = []
+    for column, info in MODELS[staging_table].model_fields.items():
+        if column not in df.columns:
+            continue
+        expected = _base_type(info.annotation)
+        for position, value in enumerate(df[column].tolist()):
+            if value is not None and not _type_ok(value, expected):
+                issues.append({"row": position + 2, "column": column, "value": repr(value),
+                               "expected": _TYPE_NAMES.get(expected, expected.__name__)})
+    return issues
+
+
+# --------------------------------------------------------------------------- #
+# steps 3 and 4: rules and keys (run on the staging table)
 # --------------------------------------------------------------------------- #
 def _errors_from(exc: ValidationError, primary_key: tuple[str, ...]) -> tuple[list[dict], str]:
     """Turn a Pydantic error into ``[{"field", "message"}]`` plus the row severity."""
@@ -365,10 +446,12 @@ def validate_records(staging_table: str, rows: list[dict]) -> tuple[list[dict], 
 
     * ``valid_rows``: the rows exactly as they were passed in.
     * ``invalid``: one item per rejected row, shaped
-      ``{"staging_raw_id_sk", "key", "severity", "errors": [{"field", "message"}], "record"}``
+      ``{"staging_raw_id_sk", "key", "severity", "step", "errors": [{"field", "message"}], "record"}``
+      where ``step`` is ``RULES`` (step 3) or ``KEYS`` (step 4)
       where ``record`` is the row without the technical columns.
 
-    The technical columns (staging_raw_id_sk, is_quarantined, loaded_at) are removed
+    The technical columns (staging_raw_id_sk, is_quarantined, loaded_at and the run
+    lineage columns execution_id, start_date_param, end_date_param) are removed
     before validation. If a primary key appears more than once, the first valid
     occurrence wins and later ones are rejected as CRITICAL.
     """
@@ -390,18 +473,16 @@ def validate_records(staging_table: str, rows: list[dict]) -> tuple[list[dict], 
             parsed = model.model_validate(record)
         except ValidationError as exc:
             errors, severity = _errors_from(exc, primary_key)
-            invalid.append(
-                {"staging_raw_id_sk": row_id, "key": key, "severity": severity, "errors": errors, "record": record}
-            )
+            invalid.append({"staging_raw_id_sk": row_id, "key": key, "severity": severity, "step": STEP_RULES,
+                            "errors": errors, "record": record})
             continue
 
         # compare the cleaned (stripped) key values so "A " and "A" count as the same key
         key_values = tuple(getattr(parsed, name) for name in primary_key)
         if key_values in seen_keys:
             errors = [{"field": ",".join(primary_key), "message": f"duplicate primary key {key_values}"}]
-            invalid.append(
-                {"staging_raw_id_sk": row_id, "key": key, "severity": "CRITICAL", "errors": errors, "record": record}
-            )
+            invalid.append({"staging_raw_id_sk": row_id, "key": key, "severity": "CRITICAL", "step": STEP_KEYS,
+                            "errors": errors, "record": record})
             continue
         seen_keys.add(key_values)
         valid_rows.append(row)
@@ -439,7 +520,8 @@ def validate_staging_table(
                 "error": f"unknown staging table {staging_table!r}"}
 
     cursor = conn.cursor()
-    cursor.execute(f"SELECT * FROM dbo.{staging_table}")
+    # ORDER BY: "first occurrence wins" for duplicate keys must be deterministic
+    cursor.execute(f"SELECT * FROM dbo.{staging_table} ORDER BY staging_raw_id_sk")
     columns = [column[0] for column in cursor.description]
     rows = [dict(zip(columns, values)) for values in cursor.fetchall()]
     total = len(rows)
@@ -452,7 +534,7 @@ def validate_staging_table(
     if invalid:
         quarantine_params = []
         for item in invalid:
-            details = {"severity": item["severity"], "errors": item["errors"]}
+            details = {"step": item["step"], "severity": item["severity"], "errors": item["errors"]}
             quarantine_params.append((
                 execution_id,
                 staging_table,
@@ -462,8 +544,9 @@ def validate_staging_table(
             ))
             reasons = "; ".join(f"{e['field']}: {e['message']}" for e in item["errors"])
             log.warning(
-                "QUARANTINED %s row %s key=%s severity=%s: %s",
-                staging_table, item["staging_raw_id_sk"], _format_key(item["key"]), item["severity"], reasons,
+                "QUARANTINED %s row %s key=%s step=%s severity=%s: %s",
+                staging_table, item["staging_raw_id_sk"], _format_key(item["key"]), item["step"],
+                item["severity"], reasons,
             )
 
         cursor.executemany(

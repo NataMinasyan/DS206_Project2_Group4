@@ -6,6 +6,10 @@
      is_quarantined     set to 1 by the Pydantic validation task for bad rows;
                         all downstream SQL ignores quarantined rows
      loaded_at          load timestamp
+     execution_id       the pipeline run that staged the row (audit.pipeline_runs)
+     start_date_param   start of that run's OrderDate window (inclusive)
+     end_date_param     end of that run's OrderDate window (inclusive)
+                        (added by the ALTER block at the end, so existing databases get them too)
    Idempotent: tables are only created when missing.
    ============================================================================ */
 USE ORDER_DDS;
@@ -173,4 +177,76 @@ CREATE TABLE dbo.Staging_Raw_Territories (
     is_quarantined       BIT           NOT NULL CONSTRAINT DF_Stg_Territories_q DEFAULT 0,
     loaded_at            DATETIME2(3)  NOT NULL CONSTRAINT DF_Stg_Territories_ts DEFAULT SYSUTCDATETIME()
 );
+GO
+
+/* run lineage: which run and which [start_date, end_date] window staged each row */
+IF COL_LENGTH(N'dbo.Staging_Raw_Categories', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Categories ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Categories', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Categories ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Categories', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Categories ADD end_date_param DATE NULL;
+GO
+IF COL_LENGTH(N'dbo.Staging_Raw_Customers', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Customers ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Customers', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Customers ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Customers', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Customers ADD end_date_param DATE NULL;
+GO
+IF COL_LENGTH(N'dbo.Staging_Raw_Employees', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Employees ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Employees', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Employees ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Employees', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Employees ADD end_date_param DATE NULL;
+GO
+IF COL_LENGTH(N'dbo.Staging_Raw_OrderDetails', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_OrderDetails ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_OrderDetails', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_OrderDetails ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_OrderDetails', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_OrderDetails ADD end_date_param DATE NULL;
+GO
+IF COL_LENGTH(N'dbo.Staging_Raw_Orders', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Orders ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Orders', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Orders ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Orders', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Orders ADD end_date_param DATE NULL;
+GO
+IF COL_LENGTH(N'dbo.Staging_Raw_Products', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Products ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Products', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Products ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Products', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Products ADD end_date_param DATE NULL;
+GO
+IF COL_LENGTH(N'dbo.Staging_Raw_Region', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Region ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Region', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Region ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Region', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Region ADD end_date_param DATE NULL;
+GO
+IF COL_LENGTH(N'dbo.Staging_Raw_Shippers', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Shippers ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Shippers', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Shippers ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Shippers', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Shippers ADD end_date_param DATE NULL;
+GO
+IF COL_LENGTH(N'dbo.Staging_Raw_Suppliers', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Suppliers ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Suppliers', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Suppliers ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Suppliers', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Suppliers ADD end_date_param DATE NULL;
+GO
+IF COL_LENGTH(N'dbo.Staging_Raw_Territories', N'execution_id') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Territories ADD execution_id UNIQUEIDENTIFIER NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Territories', N'start_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Territories ADD start_date_param DATE NULL;
+IF COL_LENGTH(N'dbo.Staging_Raw_Territories', N'end_date_param') IS NULL
+    ALTER TABLE dbo.Staging_Raw_Territories ADD end_date_param DATE NULL;
 GO

@@ -1,0 +1,33 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["Fact_Orders","Fact_Error","Dim_Date","Dim_Customers_SCD2","Dim_Products_SCD2","Dim_Categories_SCD1","Dim_Suppliers_SCD3","Dim_Employees_SCD1","Dim_Shippers_SCD1","Dim_Territories_SCD4","Dim_Region_SCD4","pipeline_runs","KeyMeasures"]
+
+annotation PBI_RemovedChildren = [{"remoteItemId":{"foreignKeyRelationship":{"fromTableLocalLineageTag":"a68c9774-0600-456b-9a5d-bb4eb3136fe0","fromColumnLocalLineageTag":"dbe9c9f6-2a11-4c8f-bfd1-9e357d6ee21a","toTableLocalLineageTag":"a8aee6cd-dc54-4d92-b98f-2583ecdf6098","toColumnLocalLineageTag":"ced14f70-2b27-4f9e-9aa8-43b1d0577cfd"}},"objectType":"Relationship"},{"remoteItemId":{"foreignKeyRelationship":{"fromTableLocalLineageTag":"a68c9774-0600-456b-9a5d-bb4eb3136fe0","fromColumnLocalLineageTag":"65ced473-6521-4f3f-9425-208c2a9cf9cd","toTableLocalLineageTag":"a8aee6cd-dc54-4d92-b98f-2583ecdf6098","toColumnLocalLineageTag":"ced14f70-2b27-4f9e-9aa8-43b1d0577cfd"}},"objectType":"Relationship"}]
+
+annotation PBI_ProTooling = ["DaxQueryView_Desktop","DevMode"]
+
+ref table Fact_Orders
+ref table Fact_Error
+ref table Dim_Date
+ref table Dim_Customers_SCD2
+ref table Dim_Products_SCD2
+ref table Dim_Categories_SCD1
+ref table Dim_Suppliers_SCD3
+ref table Dim_Employees_SCD1
+ref table Dim_Shippers_SCD1
+ref table Dim_Territories_SCD4
+ref table Dim_Region_SCD4
+ref table pipeline_runs
+ref table KeyMeasures
+
+ref cultureInfo en-US
+

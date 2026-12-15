@@ -423,7 +423,7 @@ class TestValidateRecords:
         valid, invalid = v.validate_records("Staging_Raw_OrderDetails", [bad])
         assert valid == [] and len(invalid) == 1
         item = invalid[0]
-        assert set(item) == {"staging_raw_id_sk", "key", "severity", "errors", "record"}
+        assert set(item) == {"staging_raw_id_sk", "key", "severity", "step", "errors", "record"}
         assert item["staging_raw_id_sk"] == 7
         assert item["key"] == {"OrderID": 10248, "ProductID": 11}
         assert item["severity"] == "ERROR"
@@ -520,7 +520,7 @@ class TestValidateStagingTable:
         logger = MagicMock()
         result = v.validate_staging_table(conn, TABLE, EXEC_ID, 0.2, logger)
         assert result == {"success": True, "rows_read": 10, "rows_quarantined": 0, "error": None}
-        cursor.execute.assert_called_once_with(f"SELECT * FROM dbo.{TABLE}")
+        cursor.execute.assert_called_once_with(f"SELECT * FROM dbo.{TABLE} ORDER BY staging_raw_id_sk")
         cursor.executemany.assert_not_called()
         logger.warning.assert_not_called()
         conn.commit.assert_not_called()
@@ -665,3 +665,71 @@ class TestRealSourceData:
         result = v.validate_staging_table(conn, table, EXEC_ID, 0.2, MagicMock())
         assert result == {"success": True, "rows_read": len(source[table]), "rows_quarantined": 0, "error": None}
         cursor.executemany.assert_not_called()
+
+
+def test_run_lineage_columns_are_not_validated():
+    row = with_technical(good(TABLE, CategoryID=1, CategoryName="Cat 1"))
+    row.update(execution_id=EXEC_ID, start_date_param=dt.date(1996, 7, 1), end_date_param=dt.date(1998, 5, 31))
+    valid, invalid = v.validate_records(TABLE, [row])
+    assert invalid == [] and len(valid) == 1
+
+
+# --------------------------------------------------------------------------- #
+# validation steps 1 (columns) and 2 (types)
+# --------------------------------------------------------------------------- #
+import pandas as pd  # noqa: E402
+
+
+class TestStepColumns:
+    def test_exact_columns_pass(self):
+        assert v.check_columns("Staging_Raw_Categories", ["CategoryID", "CategoryName", "Description"]) == []
+
+    def test_technical_columns_are_ignored(self):
+        cols = ["staging_raw_id_sk", "CategoryID", "CategoryName", "Description", "execution_id"]
+        assert v.check_columns("Staging_Raw_Categories", cols) == []
+
+    def test_missing_and_unknown_columns_are_reported(self):
+        problems = v.check_columns("Staging_Raw_Categories", ["CategoryID", "CategoryName", "Colour"])
+        assert problems == ["missing column Description", "unknown column Colour"]
+
+
+class TestStepTypes:
+    def frame(self, **columns):
+        return pd.DataFrame(columns, dtype=object)
+
+    def test_correct_types_and_empty_cells_pass(self):
+        df = self.frame(OrderID=[1, 2], ProductID=[3, 4], UnitPrice=[18.0, 5], Quantity=[2.0, 1], Discount=[0.1, None])
+        assert v.check_column_types("Staging_Raw_OrderDetails", df) == []
+
+    @pytest.mark.parametrize("column,value,expected", [
+        ("Quantity", "ten", "whole number"),
+        ("Quantity", 1.5, "whole number"),
+        ("Quantity", True, "whole number"),
+        ("UnitPrice", "18", "number"),
+    ])
+    def test_wrong_type_is_reported_with_excel_row(self, column, value, expected):
+        values = {"OrderID": [1, 2], "ProductID": [3, 4], "UnitPrice": [1, 2], "Quantity": [1, 2], "Discount": [0, 0]}
+        values[column] = [values[column][0], value]
+        issues = v.check_column_types("Staging_Raw_OrderDetails", self.frame(**values))
+        assert issues == [{"row": 3, "column": column, "value": repr(value), "expected": expected}]
+
+    def test_dates_text_and_bools(self):
+        df = self.frame(ProductID=[1], ProductName=[42], SupplierID=[1], CategoryID=[1], QuantityPerUnit=["box"],
+                        UnitPrice=[1], UnitsInStock=[1], UnitsOnOrder=[0], ReorderLevel=[0], Discontinued=[1])
+        issues = v.check_column_types("Staging_Raw_Products", df)
+        assert [(i["column"], i["expected"]) for i in issues] == [("ProductName", "text"),
+                                                                  ("Discontinued", "true/false")]
+
+    def test_datetime_with_time_is_not_a_date(self):
+        df = self.frame(EmployeeID=[1], LastName=["A"], FirstName=["B"],
+                        HireDate=[dt.datetime(1992, 5, 1, 13, 30)], BirthDate=[dt.datetime(1960, 1, 1)])
+        issues = v.check_column_types("Staging_Raw_Employees", df)
+        assert [i["column"] for i in issues] == ["HireDate"]
+
+
+def test_quarantined_items_name_their_step():
+    rows = [with_technical(good(TABLE, CategoryID=1, CategoryName=None), row_id=1),
+            with_technical(good(TABLE, CategoryID=2, CategoryName="A"), row_id=2),
+            with_technical(good(TABLE, CategoryID=2, CategoryName="B"), row_id=3)]
+    _, invalid = v.validate_records(TABLE, rows)
+    assert [(i["staging_raw_id_sk"], i["step"]) for i in invalid] == [(1, "RULES"), (3, "KEYS")]

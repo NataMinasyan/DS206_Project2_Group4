@@ -25,8 +25,10 @@
    NEXT VALUE FOR inside MERGE through a DEFAULT), for SCD2 the ETL script draws them explicitly.
 
    Fact -> dimension foreign keys are declared only for dimensions whose rows are never physically
-   deleted. Dim_Employees_SCD1 and Dim_Shippers_SCD1 delete members (and Dim_Suppliers_SCD3 is not
-   referenced by the fact), so the pipeline routes unresolved keys to Fact_Error instead.
+   deleted. Dim_Employees_SCD1, Dim_Shippers_SCD1 and Dim_Territories_SCD4 delete members (and
+   Dim_Suppliers_SCD3 is not referenced by the fact), so the pipeline routes unresolved keys to
+   Fact_Error instead. The SCD4 history tables keep the durable key of a deleted member, so they
+   have no foreign key to their current table either (as in the course SCD4/SCD7 pattern).
 
    Idempotent: objects are created only when missing.
    ============================================================================ */
@@ -241,7 +243,7 @@ GO
 IF OBJECT_ID(N'dbo.Dim_Region_SCD4_History', N'U') IS NULL
 CREATE TABLE dbo.Dim_Region_SCD4_History (
     Region_TABLE_SK        INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Dim_Region_SCD4_History PRIMARY KEY,
-    Region_DURABLE_SK_FK   INT           NOT NULL CONSTRAINT FK_Dim_Region_SCD4_History_cur REFERENCES dbo.Dim_Region_SCD4 (Region_DURABLE_SK),
+    Region_DURABLE_SK_FK   INT           NOT NULL,   -- no FK: a deleted member's history outlives it
     RegionID_NK            INT           NOT NULL,
     SOR_SK_FK              INT           NOT NULL,
     RegionDescription      NVARCHAR(100) NULL,
@@ -320,7 +322,7 @@ GO
 IF OBJECT_ID(N'dbo.Dim_Territories_SCD4_History', N'U') IS NULL
 CREATE TABLE dbo.Dim_Territories_SCD4_History (
     Territory_TABLE_SK       INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Dim_Territories_SCD4_History PRIMARY KEY,
-    Territory_DURABLE_SK_FK  INT           NOT NULL CONSTRAINT FK_Dim_Territories_SCD4_History_cur REFERENCES dbo.Dim_Territories_SCD4 (Territory_DURABLE_SK),
+    Territory_DURABLE_SK_FK  INT           NOT NULL,   -- no FK: a deleted member's history outlives it
     TerritoryID_NK           NVARCHAR(20)  NOT NULL,
     SOR_SK_FK                INT           NOT NULL,
     TerritoryDescription     NVARCHAR(200) NULL,
@@ -402,7 +404,7 @@ CREATE TABLE dbo.Fact_Orders (
     Employee_DURABLE_SK  INT         NOT NULL,   -- no FK: Dim_Employees_SCD1 deletes members
     Product_TABLE_SK     INT         NOT NULL CONSTRAINT FK_Fact_Orders_Product  REFERENCES dbo.Dim_Products_SCD2 (Product_TABLE_SK),
     Shipper_DURABLE_SK   INT         NOT NULL,   -- no FK: Dim_Shippers_SCD1 deletes members
-    Territory_DURABLE_SK INT         NOT NULL CONSTRAINT FK_Fact_Orders_Territory REFERENCES dbo.Dim_Territories_SCD4 (Territory_DURABLE_SK),
+    Territory_DURABLE_SK INT         NOT NULL,   -- no FK: Dim_Territories_SCD4 deletes members
     OrderDate            DATE        NOT NULL,
     RequiredDate         DATE        NULL,
     ShippedDate          DATE        NULL,
@@ -447,4 +449,13 @@ CREATE TABLE dbo.Fact_Error (
     updated_at         DATETIME2(3)  NOT NULL CONSTRAINT DF_Fact_Error_u DEFAULT SYSUTCDATETIME(),
     CONSTRAINT UQ_Fact_Error_NK UNIQUE (OrderID_NK, ProductID_NK)
 );
+GO
+
+/* databases created before SCD4 deletes: drop the foreign keys that a delete would violate */
+IF OBJECT_ID(N'dbo.FK_Fact_Orders_Territory', N'F') IS NOT NULL
+    ALTER TABLE dbo.Fact_Orders DROP CONSTRAINT FK_Fact_Orders_Territory;
+IF OBJECT_ID(N'dbo.FK_Dim_Region_SCD4_History_cur', N'F') IS NOT NULL
+    ALTER TABLE dbo.Dim_Region_SCD4_History DROP CONSTRAINT FK_Dim_Region_SCD4_History_cur;
+IF OBJECT_ID(N'dbo.FK_Dim_Territories_SCD4_History_cur', N'F') IS NOT NULL
+    ALTER TABLE dbo.Dim_Territories_SCD4_History DROP CONSTRAINT FK_Dim_Territories_SCD4_History_cur;
 GO

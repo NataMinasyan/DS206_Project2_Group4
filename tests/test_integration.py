@@ -473,6 +473,21 @@ def test_scd4_archives_the_old_state(db, run, loaded):
     assert (inserted, updated, deleted) == (1, 1, 0)  # one archived row, one updated member
 
 
+def test_scd4_member_removed_from_source_is_archived_then_deleted(db, run, loaded):
+    drop_row(loaded, "Territories", "TerritoryID", "98004")
+    result = run(loaded)
+    assert result["success"], result
+
+    assert db.scalar("SELECT COUNT(*) FROM dbo.Dim_Territories_SCD4 WHERE TerritoryID_NK = '98004'") == 0
+    assert db.rows("SELECT TerritoryDescription FROM dbo.Dim_Territories_SCD4_History "
+                   "WHERE TerritoryID_NK = '98004'") == [("Bellevue",)]   # last state archived
+    _, inserted, updated, deleted, _ = task_row(db, result["execution_id"], "update_dim:Dim_Territories_SCD4")
+    assert (inserted, updated, deleted) == (1, 0, 1)   # one archived row, one deleted member
+
+    again = run(loaded)                                  # already gone: nothing happens
+    assert task_row(db, again["execution_id"], "update_dim:Dim_Territories_SCD4")[1:4] == (0, 0, 0)
+
+
 # --------------------------------------------------------------------------- #
 # 3. Fact_Error routing
 # --------------------------------------------------------------------------- #
@@ -489,6 +504,19 @@ def test_unresolved_keys_go_to_fact_error_not_fact_orders(db, loaded):
     assert db.scalar("SELECT COUNT(*) FROM dbo.Fact_Orders WHERE OrderID_NK IN (10250, 10251, 10252)") == 0
     good = db.rows("SELECT OrderID_NK, ProductID_NK FROM dbo.Fact_Orders ORDER BY 1, 2")
     assert good == [(10248, 1), (10248, 2), (10249, 3)]
+
+
+def test_lines_of_a_quarantined_order_are_reported_as_quarantined(db, run, loaded):
+    data = copy.deepcopy(loaded)
+    set_value(data, "Orders", "OrderID", 10248, "Freight", -1)   # step 3 rule: Freight >= 0
+    result = run(data)
+    assert result["success"], result
+
+    errors = dict(((o, p), r) for o, p, r in db.rows(
+        "SELECT OrderID_NK, ProductID_NK, error_reason FROM dbo.Fact_Error WHERE OrderID_NK = 10248"))
+    assert set(errors) == {(10248, 1), (10248, 2)}
+    assert all(r == "ORDER_QUARANTINED:10248" for r in errors.values()), errors
+    assert db.scalar("SELECT COUNT(*) FROM dbo.Fact_Orders WHERE OrderID_NK = 10248") == 0
 
 
 # --------------------------------------------------------------------------- #
@@ -571,6 +599,66 @@ def test_invalid_staging_table_halts_the_run_and_changes_no_dimension(db, run, l
 
     assert snapshot(db) == before, "no dimension or fact table may change when the run halts"
     assert db.scalar("SELECT COUNT(*) FROM dbo.Dim_Categories_SCD1") == 2
+
+
+def _statuses(db: Db, execution_id: str) -> dict:
+    return dict(db.rows("SELECT task_name, status FROM audit.task_logs WHERE execution_id = ?", execution_id))
+
+
+def test_step2_wrong_type_stops_the_run_before_staging_is_replaced(db, run, loaded):
+    before = snapshot(db)
+    staged_before = db.scalar("SELECT COUNT(*) FROM dbo.Staging_Raw_OrderDetails")
+
+    bad = copy.deepcopy(loaded)
+    set_value(bad, "OrderDetails", "ProductID", 2, "Quantity", "ten")
+    result = run(bad)
+
+    assert result["success"] is False
+    assert result["failed_task"] == "load_staging:Staging_Raw_OrderDetails"
+    error = db.scalar("SELECT error_message FROM audit.task_logs WHERE execution_id = ? AND task_name = ?",
+                      result["execution_id"], "load_staging:Staging_Raw_OrderDetails")
+    assert "step TYPES" in error and "Quantity='ten'" in error
+
+    statuses = _statuses(db, result["execution_id"])
+    for table in config.STAGING_TABLES.values():   # step 3 never ran
+        assert statuses[f"validate_staging:{table}"] == "SKIPPED", table
+    assert db.scalar("SELECT COUNT(*) FROM dbo.Staging_Raw_OrderDetails") == staged_before
+    assert db.scalar("SELECT COUNT(*) FROM audit.quarantine WHERE execution_id = ?", result["execution_id"]) == 0
+    assert snapshot(db) == before
+
+
+def test_step1_missing_column_stops_the_run(db, run, loaded):
+    before = snapshot(db)
+    bad = copy.deepcopy(loaded)
+    bad["Categories"] = bad["Categories"].drop(columns=["Description"])
+    result = run(bad)
+
+    assert result["success"] is False
+    assert result["failed_task"] == "load_staging:Staging_Raw_Categories"
+    error = db.scalar("SELECT error_message FROM audit.task_logs WHERE execution_id = ? AND task_name = ?",
+                      result["execution_id"], "load_staging:Staging_Raw_Categories")
+    assert "step COLUMNS" in error and "missing column Description" in error
+    statuses = _statuses(db, result["execution_id"])
+    assert all(status == "SKIPPED" for name, status in statuses.items()
+               if name != "load_staging:Staging_Raw_Categories")
+    assert snapshot(db) == before
+
+
+def test_steps3_and_4_quarantine_rows_and_record_the_step(db, run, loaded):
+    data = copy.deepcopy(loaded)
+    set_value(data, "Employees", "EmployeeID", 9, "LastName", None)              # step 3: RULES
+    details = data["OrderDetails"]
+    data["OrderDetails"] = pd.concat([details, details.iloc[[0]]], ignore_index=True)  # step 4: KEYS
+    result = run(data)
+    assert result["success"], result
+
+    steps = dict(db.rows("SELECT source_table, JSON_VALUE(error_details, '$.step') FROM audit.quarantine "
+                         "WHERE execution_id = ?", result["execution_id"]))
+    assert steps == {"Staging_Raw_Employees": "RULES", "Staging_Raw_OrderDetails": "KEYS"}
+    # the duplicate line is quarantined, so the fact still has one row for that key
+    order_id, product_id = int(details.iloc[0]["OrderID"]), int(details.iloc[0]["ProductID"])
+    assert db.scalar("SELECT COUNT(*) FROM dbo.Fact_Orders WHERE OrderID_NK = ? AND ProductID_NK = ?",
+                     order_id, product_id) == 1
 
 
 # --------------------------------------------------------------------------- #
