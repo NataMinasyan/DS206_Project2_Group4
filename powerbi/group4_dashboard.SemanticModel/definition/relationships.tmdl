@@ -1,0 +1,44 @@
+relationship 9c0d2f4f-6499-0706-2817-d1153c88dcfd
+	fromColumn: Fact_Orders.OrderDate_SK
+	toColumn: Dim_Date.Date_SK
+
+	annotation PBI_IsFromSource = FS
+
+relationship 6c441926-ffe1-f19b-decd-ea689f174858
+	fromColumn: Fact_Orders.Customer_TABLE_SK
+	toColumn: Dim_Customers_SCD2.Customer_TABLE_SK
+
+	annotation PBI_IsFromSource = FS
+
+relationship 659c684f-7def-d5fd-5570-565821ec974c
+	fromColumn: Fact_Orders.Product_TABLE_SK
+	toColumn: Dim_Products_SCD2.Product_TABLE_SK
+
+	annotation PBI_IsFromSource = FS
+
+relationship db9b563d-c1b4-59f1-57b4-5ae3ef72983f
+	fromColumn: Fact_Orders.Employee_DURABLE_SK
+	toColumn: Dim_Employees_SCD1.Employee_DURABLE_SK
+
+relationship 595f4491-1f42-6047-b05c-34fbb6befe98
+	fromColumn: Fact_Orders.Shipper_DURABLE_SK
+	toColumn: Dim_Shippers_SCD1.Shipper_DURABLE_SK
+
+relationship 93b2e54e-43ca-4cc7-a03f-3d0b74f4ba88
+	fromColumn: Fact_Orders.Territory_DURABLE_SK
+	toColumn: Dim_Territories_SCD4.Territory_DURABLE_SK
+
+	annotation PBI_IsFromSource = FS
+
+relationship 002b88f7-2862-0ba9-71ed-dde7043ffc90
+	fromColumn: Dim_Products_SCD2.CategoryID_NK
+	toColumn: Dim_Categories_SCD1.CategoryID_NK
+
+relationship d39cb9d1-75f0-fbb9-aa57-e9a0c8d08e48
+	fromColumn: Dim_Products_SCD2.SupplierID_NK
+	toColumn: Dim_Suppliers_SCD3.SupplierID_NK
+
+relationship a7cce33d-31f0-47d8-76dc-867201c91461
+	fromColumn: Dim_Territories_SCD4.RegionID_NK
+	toColumn: Dim_Region_SCD4.RegionID_NK
+

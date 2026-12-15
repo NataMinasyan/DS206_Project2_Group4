@@ -9,3 +9,7 @@ logs/*.txt
 logs/*.txt.*
 .idea/
 
+
+# Power BI project: per-user settings and data cache
+**/.pbi/localSettings.json
+**/.pbi/cache.abf

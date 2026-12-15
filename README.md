@@ -396,6 +396,14 @@ identifiers matching `^[A-Za-z_][A-Za-z0-9_]*$`; all values are passed as bound 
 
 ---
 
+## 11. Power BI dashboard (bonus)
+
+`powerbi/group4_dashboard.pbip` (Power BI Desktop project) reads `ORDER_DDS_DOCKER` from the Docker SQL Server
+(port 14333; change the server in Transform data → Data source settings if yours differs). Pages:
+**Sales overview**, **Products & suppliers**, **Employees & shipping**, plus three drillthrough pages
+(Customer country, Supplier, Shipper detail). Previews: `powerbi/page1_sales_overview.png`,
+`powerbi/page2_products_suppliers.png`, `powerbi/page3_employees_shipping.png`.
+
 ## 10. Troubleshooting
 
 | Problem | Fix |

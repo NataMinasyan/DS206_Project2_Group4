@@ -1,0 +1,84 @@
+table Dim_Categories_SCD1
+	lineageTag: da5c475e-5822-462d-a2ad-c856e16fc624
+
+	column Category_DURABLE_SK
+		dataType: int64
+		formatString: 0
+		lineageTag: 917553a5-9192-4041-a0fc-2fd071d1c6f5
+		summarizeBy: none
+		sourceColumn: Category_DURABLE_SK
+
+		annotation SummarizationSetBy = Automatic
+
+	column CategoryID_NK
+		dataType: int64
+		formatString: 0
+		lineageTag: f10ca614-e6dc-40bf-9014-9de66555b7fc
+		summarizeBy: none
+		sourceColumn: CategoryID_NK
+
+		annotation SummarizationSetBy = Automatic
+
+	column SOR_SK_FK
+		dataType: int64
+		formatString: 0
+		lineageTag: 52ee8c67-568e-4c80-a615-07b3db1a5730
+		summarizeBy: none
+		sourceColumn: SOR_SK_FK
+
+		annotation SummarizationSetBy = Automatic
+
+	column CategoryName
+		dataType: string
+		lineageTag: dc6e5553-7abe-4656-87b4-8c997f1767f3
+		summarizeBy: none
+		sourceColumn: CategoryName
+
+		annotation SummarizationSetBy = Automatic
+
+	column Description
+		dataType: string
+		lineageTag: cda9e9a9-284a-4f5a-88cf-f68550cc1853
+		summarizeBy: none
+		sourceColumn: Description
+
+		annotation SummarizationSetBy = Automatic
+
+	column staging_raw_id_nk
+		dataType: int64
+		formatString: 0
+		lineageTag: dfc0b7e6-239f-425f-b433-fc401d2bda36
+		summarizeBy: none
+		sourceColumn: staging_raw_id_nk
+
+		annotation SummarizationSetBy = Automatic
+
+	column created_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 03c6cf41-9eee-47ae-b174-605decd3a5f7
+		summarizeBy: none
+		sourceColumn: created_at
+
+		annotation SummarizationSetBy = Automatic
+
+	column updated_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 70d36f22-a1e7-47ad-a862-60cc6a63d268
+		summarizeBy: none
+		sourceColumn: updated_at
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Dim_Categories_SCD1 = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("192.168.64.1,14333", "ORDER_DDS_DOCKER"),
+				    dbo_Dim_Categories_SCD1 = Source{[Schema="dbo",Item="Dim_Categories_SCD1"]}[Data]
+				in
+				    dbo_Dim_Categories_SCD1
+
+	annotation PBI_ResultType = Table
+

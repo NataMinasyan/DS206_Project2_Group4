@@ -1,0 +1,29 @@
+DEFINE
+    MEASURE KeyMeasures[m_Sales_YTD] = TOTALYTD ( [m_Sales], Dim_Date[FullDate] )
+    MEASURE KeyMeasures[m_Sales_QTD] = TOTALQTD ( [m_Sales], Dim_Date[FullDate] )
+    MEASURE KeyMeasures[m_Sales_MTD] = TOTALMTD ( [m_Sales], Dim_Date[FullDate] )
+    MEASURE KeyMeasures[m_Sales_PY] = CALCULATE ( [m_Sales], SAMEPERIODLASTYEAR ( Dim_Date[FullDate] ) )
+    MEASURE KeyMeasures[m_Sales_PY_YTD] =
+        VAR CutOff = MIN ( MAX ( Dim_Date[FullDate] ), CALCULATE ( MAX ( Fact_Orders[OrderDate] ), ALL ( Fact_Orders ) ) )
+        RETURN CALCULATE ( [m_Sales], FILTER ( ALL ( Dim_Date ), Dim_Date[Year] = YEAR ( CutOff ) - 1 && Dim_Date[FullDate] <= EDATE ( CutOff, -12 ) ) )
+    MEASURE KeyMeasures[m_Sales_YoY_%] = DIVIDE ( [m_Sales] - [m_Sales_PY], [m_Sales_PY] )
+    MEASURE KeyMeasures[m_Sales_YTD_YoY_%] = DIVIDE ( [m_Sales_YTD] - [m_Sales_PY_YTD], [m_Sales_PY_YTD] )
+    MEASURE KeyMeasures[m_Sales_PM] = CALCULATE ( [m_Sales], DATEADD ( Dim_Date[FullDate], -1, MONTH ) )
+    MEASURE KeyMeasures[m_Sales_PMTD] = CALCULATE ( [m_Sales_MTD], DATEADD ( Dim_Date[FullDate], -1, MONTH ) )
+    MEASURE KeyMeasures[m_Sales_Rolling_3M] = CALCULATE ( [m_Sales], DATESINPERIOD ( Dim_Date[FullDate], MAX ( Dim_Date[FullDate] ), -3, MONTH ) )
+    MEASURE KeyMeasures[m_Sales_Rolling_3M_Avg] =
+        VAR Win = DATESINPERIOD ( Dim_Date[FullDate], MAX ( Dim_Date[FullDate] ), -3, MONTH )
+        VAR MonthsWithSales = CALCULATE ( COUNTROWS ( SUMMARIZE ( Fact_Orders, Dim_Date[YearMonth] ) ), Win )
+        RETURN DIVIDE ( [m_Sales_Rolling_3M], MonthsWithSales )
+    MEASURE KeyMeasures[m_Sales_Fiscal_YTD] = TOTALYTD ( [m_Sales], Dim_Date[FullDate], "30/9" )
+    MEASURE KeyMeasures[m_Sales_Discontinued] = CALCULATE ( [m_Sales], FILTER ( Dim_Products_SCD2, Dim_Products_SCD2[Discontinued] = TRUE () ) )
+    MEASURE KeyMeasures[m_Sales_Discounted] = CALCULATE ( [m_Sales], FILTER ( Fact_Orders, Fact_Orders[Discount] > 0 ) )
+    MEASURE KeyMeasures[m_Sales_USA] = CALCULATE ( [m_Sales], FILTER ( Dim_Customers_SCD2, Dim_Customers_SCD2[Country] = "USA" ) )
+    MEASURE KeyMeasures[m_Sales_Beverages] = CALCULATE ( [m_Sales], FILTER ( Dim_Categories_SCD1, Dim_Categories_SCD1[CategoryName] = "Beverages" ) )
+    MEASURE KeyMeasures[m_Orders_Late] = CALCULATE ( [m_Orders], FILTER ( Fact_Orders, Fact_Orders[ShippedDate] > Fact_Orders[RequiredDate] ) )
+    MEASURE KeyMeasures[m_Late_Shipment_%] = DIVIDE ( [m_Orders_Late], [m_Orders] )
+    MEASURE KeyMeasures[m_Orders_Not_Shipped] = CALCULATE ( [m_Orders], FILTER ( Fact_Orders, ISBLANK ( Fact_Orders[ShippedDate] ) ) )
+    MEASURE KeyMeasures[m_Sales_Big_Orders] = CALCULATE ( [m_Sales], FILTER ( VALUES ( Fact_Orders[OrderID_NK] ), CALCULATE ( SUM ( Fact_Orders[LineTotal] ) ) >= 2000 ) )
+    MEASURE KeyMeasures[m_Title_Selected_Year] = "Sales overview - " & IF ( HASONEVALUE ( Dim_Date[Year] ), VALUES ( Dim_Date[Year] ), "all years" )
+EVALUATE
+    { [m_Sales_YTD] }

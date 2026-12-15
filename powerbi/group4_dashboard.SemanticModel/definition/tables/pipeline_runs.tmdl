@@ -1,0 +1,80 @@
+table pipeline_runs
+	lineageTag: 4c3253ad-e8ee-4e32-b8c3-7211cdcfb94a
+
+	column execution_id
+		dataType: string
+		lineageTag: 91bd895b-5229-4f63-9a21-a3fa1102997b
+		summarizeBy: none
+		sourceColumn: execution_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column start_date_param
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 390db013-2df6-45df-bdc1-a0e6316f4046
+		summarizeBy: none
+		sourceColumn: start_date_param
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column end_date_param
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 55bc04ad-e94f-4680-b88c-e157ffb48966
+		summarizeBy: none
+		sourceColumn: end_date_param
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column started_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 68421205-889d-4f37-91f7-f200e03f3676
+		summarizeBy: none
+		sourceColumn: started_at
+
+		annotation SummarizationSetBy = Automatic
+
+	column ended_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: c80e1a55-0d98-4353-ad8e-ba90a35b1cdd
+		summarizeBy: none
+		sourceColumn: ended_at
+
+		annotation SummarizationSetBy = Automatic
+
+	column status
+		dataType: string
+		lineageTag: b3c1c93c-4115-4c6f-8790-f436883946a9
+		summarizeBy: none
+		sourceColumn: status
+
+		annotation SummarizationSetBy = Automatic
+
+	column error_message
+		dataType: string
+		lineageTag: ebf9f0bf-490c-4e65-9191-e1a6b9bf68b2
+		summarizeBy: none
+		sourceColumn: error_message
+
+		annotation SummarizationSetBy = Automatic
+
+	partition pipeline_runs = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("192.168.64.1,14333", "ORDER_DDS_DOCKER"),
+				    audit_pipeline_runs = Source{[Schema="audit",Item="pipeline_runs"]}[Data]
+				in
+				    audit_pipeline_runs
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

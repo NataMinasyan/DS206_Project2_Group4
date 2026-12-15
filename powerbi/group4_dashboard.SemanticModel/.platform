@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "group4_dashboard"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "207d4052-bafd-446c-a8d9-9023da41e7e1"
+  }
+}
