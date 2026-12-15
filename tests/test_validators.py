@@ -520,7 +520,7 @@ class TestValidateStagingTable:
         logger = MagicMock()
         result = v.validate_staging_table(conn, TABLE, EXEC_ID, 0.2, logger)
         assert result == {"success": True, "rows_read": 10, "rows_quarantined": 0, "error": None}
-        cursor.execute.assert_called_once_with(f"SELECT * FROM dbo.{TABLE}")
+        cursor.execute.assert_called_once_with(f"SELECT * FROM dbo.{TABLE} ORDER BY staging_raw_id_sk")
         cursor.executemany.assert_not_called()
         logger.warning.assert_not_called()
         conn.commit.assert_not_called()

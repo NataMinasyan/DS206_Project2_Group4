@@ -520,7 +520,8 @@ def validate_staging_table(
                 "error": f"unknown staging table {staging_table!r}"}
 
     cursor = conn.cursor()
-    cursor.execute(f"SELECT * FROM dbo.{staging_table}")
+    # ORDER BY: "first occurrence wins" for duplicate keys must be deterministic
+    cursor.execute(f"SELECT * FROM dbo.{staging_table} ORDER BY staging_raw_id_sk")
     columns = [column[0] for column in cursor.description]
     rows = [dict(zip(columns, values)) for values in cursor.fetchall()]
     total = len(rows)

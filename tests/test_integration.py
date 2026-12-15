@@ -491,6 +491,19 @@ def test_unresolved_keys_go_to_fact_error_not_fact_orders(db, loaded):
     assert good == [(10248, 1), (10248, 2), (10249, 3)]
 
 
+def test_lines_of_a_quarantined_order_are_reported_as_quarantined(db, run, loaded):
+    data = copy.deepcopy(loaded)
+    set_value(data, "Orders", "OrderID", 10248, "Freight", -1)   # step 3 rule: Freight >= 0
+    result = run(data)
+    assert result["success"], result
+
+    errors = dict(((o, p), r) for o, p, r in db.rows(
+        "SELECT OrderID_NK, ProductID_NK, error_reason FROM dbo.Fact_Error WHERE OrderID_NK = 10248"))
+    assert set(errors) == {(10248, 1), (10248, 2)}
+    assert all(r == "ORDER_QUARANTINED:10248" for r in errors.values()), errors
+    assert db.scalar("SELECT COUNT(*) FROM dbo.Fact_Orders WHERE OrderID_NK = 10248") == 0
+
+
 # --------------------------------------------------------------------------- #
 # 4. audit
 # --------------------------------------------------------------------------- #
