@@ -47,10 +47,10 @@ Anahit (anazaretian): tasks, flow, config.
 | `Dim_Customers_SCD2` | SCD2 | `Customer_TABLE_SK` (one per version), `Customer_DURABLE_SK` (one per customer), `CustomerID_NK`, `ValidFrom` / `ValidTo` (NULL = current) / `IsCurrent`; all attributes tracked |
 | `Dim_Employees_SCD1` | SCD1 with delete | `Employee_DURABLE_SK`, `EmployeeID_NK`, `ReportsTo_NK` |
 | `Dim_Products_SCD2` | SCD2 | `Product_TABLE_SK`, `Product_DURABLE_SK`, `ProductID_NK`; tracked: ProductName, SupplierID_NK, CategoryID_NK, QuantityPerUnit, UnitPrice, Discontinued |
-| `Dim_Region_SCD4` | SCD4 | current table + `Dim_Region_SCD4_History` (old state, `ValidFrom` / `ValidTo`) |
+| `Dim_Region_SCD4` | SCD4 with delete (a removed member is archived to history, then deleted) | current table + `Dim_Region_SCD4_History` (old state, `ValidFrom` / `ValidTo`) |
 | `Dim_Shippers_SCD1` | SCD1 with delete | `Shipper_DURABLE_SK`, `ShipperID_NK` |
 | `Dim_Suppliers_SCD3` | SCD3 with delete | tracked attribute **City**: `City_Current`, `City_Prior`, `City_Prior_ValidTo` (yyyymmdd) |
-| `Dim_Territories_SCD4` | SCD4 | current table + `Dim_Territories_SCD4_History`; `TerritoryID_NK` is text (`01581`) |
+| `Dim_Territories_SCD4` | SCD4 with delete (a removed member is archived to history, then deleted) | current table + `Dim_Territories_SCD4_History`; `TerritoryID_NK` is text (`01581`) |
 | `Dim_Date` | static calendar | `Date_SK` = yyyymmdd, 1900-01-01 … 9999-12-31, generated once by the DDL |
 | `Dim_SOR` | lineage | one row per staging table; every dimension / fact row points to it (`SOR_SK_FK`) |
 | `Fact_Orders` | SNAPSHOT | grain = one order line (`OrderID_NK` + `ProductID_NK`, unique); see below |

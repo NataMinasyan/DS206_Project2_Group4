@@ -473,6 +473,21 @@ def test_scd4_archives_the_old_state(db, run, loaded):
     assert (inserted, updated, deleted) == (1, 1, 0)  # one archived row, one updated member
 
 
+def test_scd4_member_removed_from_source_is_archived_then_deleted(db, run, loaded):
+    drop_row(loaded, "Territories", "TerritoryID", "98004")
+    result = run(loaded)
+    assert result["success"], result
+
+    assert db.scalar("SELECT COUNT(*) FROM dbo.Dim_Territories_SCD4 WHERE TerritoryID_NK = '98004'") == 0
+    assert db.rows("SELECT TerritoryDescription FROM dbo.Dim_Territories_SCD4_History "
+                   "WHERE TerritoryID_NK = '98004'") == [("Bellevue",)]   # last state archived
+    _, inserted, updated, deleted, _ = task_row(db, result["execution_id"], "update_dim:Dim_Territories_SCD4")
+    assert (inserted, updated, deleted) == (1, 0, 1)   # one archived row, one deleted member
+
+    again = run(loaded)                                  # already gone: nothing happens
+    assert task_row(db, again["execution_id"], "update_dim:Dim_Territories_SCD4")[1:4] == (0, 0, 0)
+
+
 # --------------------------------------------------------------------------- #
 # 3. Fact_Error routing
 # --------------------------------------------------------------------------- #
