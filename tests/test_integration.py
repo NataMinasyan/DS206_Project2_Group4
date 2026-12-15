@@ -573,6 +573,66 @@ def test_invalid_staging_table_halts_the_run_and_changes_no_dimension(db, run, l
     assert db.scalar("SELECT COUNT(*) FROM dbo.Dim_Categories_SCD1") == 2
 
 
+def _statuses(db: Db, execution_id: str) -> dict:
+    return dict(db.rows("SELECT task_name, status FROM audit.task_logs WHERE execution_id = ?", execution_id))
+
+
+def test_step2_wrong_type_stops_the_run_before_staging_is_replaced(db, run, loaded):
+    before = snapshot(db)
+    staged_before = db.scalar("SELECT COUNT(*) FROM dbo.Staging_Raw_OrderDetails")
+
+    bad = copy.deepcopy(loaded)
+    set_value(bad, "OrderDetails", "ProductID", 2, "Quantity", "ten")
+    result = run(bad)
+
+    assert result["success"] is False
+    assert result["failed_task"] == "load_staging:Staging_Raw_OrderDetails"
+    error = db.scalar("SELECT error_message FROM audit.task_logs WHERE execution_id = ? AND task_name = ?",
+                      result["execution_id"], "load_staging:Staging_Raw_OrderDetails")
+    assert "step TYPES" in error and "Quantity='ten'" in error
+
+    statuses = _statuses(db, result["execution_id"])
+    for table in config.STAGING_TABLES.values():   # step 3 never ran
+        assert statuses[f"validate_staging:{table}"] == "SKIPPED", table
+    assert db.scalar("SELECT COUNT(*) FROM dbo.Staging_Raw_OrderDetails") == staged_before
+    assert db.scalar("SELECT COUNT(*) FROM audit.quarantine WHERE execution_id = ?", result["execution_id"]) == 0
+    assert snapshot(db) == before
+
+
+def test_step1_missing_column_stops_the_run(db, run, loaded):
+    before = snapshot(db)
+    bad = copy.deepcopy(loaded)
+    bad["Categories"] = bad["Categories"].drop(columns=["Description"])
+    result = run(bad)
+
+    assert result["success"] is False
+    assert result["failed_task"] == "load_staging:Staging_Raw_Categories"
+    error = db.scalar("SELECT error_message FROM audit.task_logs WHERE execution_id = ? AND task_name = ?",
+                      result["execution_id"], "load_staging:Staging_Raw_Categories")
+    assert "step COLUMNS" in error and "missing column Description" in error
+    statuses = _statuses(db, result["execution_id"])
+    assert all(status == "SKIPPED" for name, status in statuses.items()
+               if name != "load_staging:Staging_Raw_Categories")
+    assert snapshot(db) == before
+
+
+def test_steps3_and_4_quarantine_rows_and_record_the_step(db, run, loaded):
+    data = copy.deepcopy(loaded)
+    set_value(data, "Employees", "EmployeeID", 9, "LastName", None)              # step 3: RULES
+    details = data["OrderDetails"]
+    data["OrderDetails"] = pd.concat([details, details.iloc[[0]]], ignore_index=True)  # step 4: KEYS
+    result = run(data)
+    assert result["success"], result
+
+    steps = dict(db.rows("SELECT source_table, JSON_VALUE(error_details, '$.step') FROM audit.quarantine "
+                         "WHERE execution_id = ?", result["execution_id"]))
+    assert steps == {"Staging_Raw_Employees": "RULES", "Staging_Raw_OrderDetails": "KEYS"}
+    # the duplicate line is quarantined, so the fact still has one row for that key
+    order_id, product_id = int(details.iloc[0]["OrderID"]), int(details.iloc[0]["ProductID"])
+    assert db.scalar("SELECT COUNT(*) FROM dbo.Fact_Orders WHERE OrderID_NK = ? AND ProductID_NK = ?",
+                     order_id, product_id) == 1
+
+
 # --------------------------------------------------------------------------- #
 # 7. atomic rollback
 # --------------------------------------------------------------------------- #

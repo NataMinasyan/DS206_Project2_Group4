@@ -150,6 +150,26 @@ def filter_sheets_to_window(sheets: dict, start_date, end_date) -> dict:
 
 
 LINEAGE_COLUMNS = ("execution_id", "start_date_param", "end_date_param")
+MAX_REPORTED_TYPE_ERRORS = 10
+
+
+def _check_sheet(sheet_name, staging_table, df) -> None:
+    """Validation steps 1 (columns) and 2 (types). Raise ValueError on the first failing step."""
+    if staging_table not in validators.MODELS:
+        return
+    problems = validators.check_columns(staging_table, list(df.columns))
+    if problems:
+        raise ValueError(f"step {validators.STEP_COLUMNS} failed for sheet {sheet_name}: " + "; ".join(problems))
+    issues = validators.check_column_types(staging_table, df)
+    if issues:
+        for issue in issues:
+            logger.error("TYPE %s row %s column %s: %s is not a %s", sheet_name, issue["row"],
+                         issue["column"], issue["value"], issue["expected"])
+        shown = "; ".join(f"row {i['row']} {i['column']}={i['value']} (expected {i['expected']})"
+                          for i in issues[:MAX_REPORTED_TYPE_ERRORS])
+        more = f" (+{len(issues) - MAX_REPORTED_TYPE_ERRORS} more)" if len(issues) > MAX_REPORTED_TYPE_ERRORS else ""
+        raise ValueError(f"step {validators.STEP_TYPES} failed for sheet {sheet_name}: "
+                         f"{len(issues)} wrong type(s): {shown}{more}")
 
 
 def load_staging(conn, sheet_name, df, staging_table, execution_id, rows_read=None,
@@ -169,6 +189,7 @@ def load_staging(conn, sheet_name, df, staging_table, execution_id, rows_read=No
 
     def work():
         table = utils.validate_identifier(staging_table, "staging_table")
+        _check_sheet(sheet_name, staging_table, df)  # validation steps 1-2: stop before staging is touched
         columns = [utils.validate_identifier(column, "column") for column in df.columns]
         columns += [c for c in LINEAGE_COLUMNS if c not in columns]
         lineage = (execution_id, start_date, end_date)

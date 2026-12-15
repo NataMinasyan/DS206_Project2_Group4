@@ -247,6 +247,17 @@ rejected; text length is capped at the staging column size.
 
 Batch rule: a primary key may appear only once per staging table; the first valid occurrence wins.
 
+Validation runs **step by step**, and a step only runs if the steps before it passed:
+
+| Step | Where | Checks | On failure |
+|---|---|---|---|
+| 1 COLUMNS | `load_staging`, before staging is touched | the sheet has exactly the model's columns | load task FAILED, run stops, staging keeps its previous content |
+| 2 TYPES | `load_staging`, before staging is touched | every non-empty cell has its column's type (whole number, number, date, text, true/false) | load task FAILED with row, column and value; run stops |
+| 3 RULES | `validate_staging` | required values, formats, ranges, cross-field rules (Pydantic) | row quarantined, `error_details.step = "RULES"` |
+| 4 KEYS | `validate_staging` | duplicate primary keys among rows that passed step 3 | row quarantined, `error_details.step = "KEYS"` |
+
+After steps 3–4 the batch halts if more than `max_invalid_ratio` of the rows are invalid.
+
 **Severity and handling**
 
 | Case | Severity | What happens |
