@@ -6,6 +6,7 @@ so it survives the rollback.
 """
 from __future__ import annotations
 
+import datetime as dt
 import logging
 
 import utils
@@ -109,8 +110,52 @@ def _identifiers(conn, table, **extra) -> dict:
     return {"database": cursor.fetchone()[0], "schema": config.SCHEMA, "table": table, **extra}
 
 
-def load_staging(conn, sheet_name, df, staging_table, execution_id) -> dict:
-    """Truncate a staging table and insert the rows of one Excel sheet."""
+def _as_date(value):
+    """Return ``value`` as a ``datetime.date``, or None when it is not a date."""
+    if isinstance(value, dt.datetime):
+        return value.date()
+    return value if isinstance(value, dt.date) else None
+
+
+def filter_sheets_to_window(sheets: dict, start_date, end_date) -> dict:
+    """Keep only the orders in ``[start_date, end_date]`` (both ends inclusive).
+
+    * Orders: rows with ``start_date <= OrderDate <= end_date``. Rows whose OrderDate is
+      missing or not a date are kept, so validation quarantines them instead of the
+      pipeline dropping them silently.
+    * OrderDetails: lines of the kept orders, plus orphan lines whose OrderID is in no
+      order at all, so ``update_fact_error`` still reports them.
+    * Every other sheet is returned unchanged (master data for the dimensions).
+
+    Returns a new dict; the input DataFrames are not modified.
+    """
+    result = dict(sheets)
+    orders = sheets.get(config.ORDERS_SHEET)
+    if orders is None:
+        return result
+
+    def in_window(value) -> bool:
+        day = _as_date(value)
+        return day is None or start_date <= day <= end_date
+
+    kept = orders[orders[config.ORDER_DATE_COLUMN].map(in_window)]
+    result[config.ORDERS_SHEET] = kept.reset_index(drop=True)
+
+    details = sheets.get(config.ORDER_DETAILS_SHEET)
+    if details is not None:
+        order_id = config.ORDER_ID_COLUMN
+        keep = details[order_id].isin(kept[order_id]) | ~details[order_id].isin(orders[order_id])
+        result[config.ORDER_DETAILS_SHEET] = details[keep].reset_index(drop=True)
+    return result
+
+
+def load_staging(conn, sheet_name, df, staging_table, execution_id, rows_read=None) -> dict:
+    """Truncate a staging table and insert the rows of one Excel sheet.
+
+    ``df`` holds the rows to insert (already cut to the date window for Orders and
+    OrderDetails). ``rows_read`` is the row count of the whole sheet, for the audit log;
+    it defaults to ``len(df)``.
+    """
     if df is None or not (sheet_name and staging_table and execution_id):
         return _invalid(f"load_staging: missing parameter (sheet={sheet_name!r}, table={staging_table!r})")
 
@@ -127,7 +172,8 @@ def load_staging(conn, sheet_name, df, staging_table, execution_id) -> dict:
                 f"VALUES ({', '.join('?' * len(columns))})",
                 rows,
             )
-        return {"rows_read": len(rows), "rows_inserted": len(rows)}
+        return {"rows_read": len(rows) if rows_read is None else rows_read,
+                "rows_inserted": len(rows)}
 
     return _run_task(conn, execution_id, f"load_staging:{staging_table}", sheet_name, staging_table, work)
 

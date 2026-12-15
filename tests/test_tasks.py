@@ -118,3 +118,47 @@ def test_validate_staging(monkeypatch, ok):
     params = [p for s, p in executed(conn) if s.startswith("UPDATE audit.task_logs")][0]
     assert (params[0], params[4], params[5]) == (10, 3, "SUCCESS" if ok else "FAILED")
     assert conn.rollback.called is not ok
+
+
+# ---------------------------------------------------------------- staging date window
+def _order_sheets():
+    orders = pd.DataFrame({
+        "OrderID": [1, 2, 3, 4, 5],
+        "OrderDate": [dt.date(1996, 6, 30), dt.date(1996, 7, 1), dt.date(1996, 8, 15),
+                      dt.date(1996, 9, 30), dt.date(1996, 10, 1)],
+    }, dtype=object)
+    details = pd.DataFrame({"OrderID": [1, 2, 3, 4, 5, 99], "ProductID": [10, 20, 30, 40, 50, 60]},
+                           dtype=object)
+    region = pd.DataFrame({"RegionID": [1]}, dtype=object)
+    return {"Orders": orders, "OrderDetails": details, "Region": region}
+
+
+def test_window_keeps_both_ends_inclusive():
+    out = tasks.filter_sheets_to_window(_order_sheets(), dt.date(1996, 7, 1), dt.date(1996, 9, 30))
+    assert list(out["Orders"]["OrderID"]) == [2, 3, 4]
+
+
+def test_window_keeps_details_of_kept_orders_and_orphans():
+    out = tasks.filter_sheets_to_window(_order_sheets(), dt.date(1996, 7, 1), dt.date(1996, 9, 30))
+    assert list(out["OrderDetails"]["OrderID"]) == [2, 3, 4, 99]
+
+
+def test_window_leaves_master_sheets_and_input_unchanged():
+    sheets = _order_sheets()
+    out = tasks.filter_sheets_to_window(sheets, dt.date(1996, 7, 1), dt.date(1996, 7, 1))
+    assert out["Region"] is sheets["Region"]
+    assert len(sheets["Orders"]) == 5 and list(out["Orders"]["OrderID"]) == [2]
+
+
+def test_window_keeps_orders_without_a_date_for_validation():
+    sheets = _order_sheets()
+    sheets["Orders"].loc[0, "OrderDate"] = None
+    out = tasks.filter_sheets_to_window(sheets, dt.date(1996, 7, 1), dt.date(1996, 7, 1))
+    assert list(out["Orders"]["OrderID"]) == [1, 2]
+
+
+def test_load_staging_reports_sheet_rows_as_read():
+    conn = make_conn()
+    df = pd.DataFrame({"RegionID": [1]}, dtype=object)
+    result = tasks.load_staging(conn, "Region", df, "Staging_Raw_Region", RUN_ID, rows_read=4)
+    assert result == {"success": True, "rows_read": 4, "rows_inserted": 1}

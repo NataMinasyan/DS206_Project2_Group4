@@ -61,9 +61,11 @@ class DimensionalDataFlow:
         """``(name, source_table, target_table, callable)`` in execution order."""
         run_id = self.execution_id
         ratio = self.pipe_cfg["max_invalid_ratio"]
+        windowed = tasks.filter_sheets_to_window(sheets, start_date, end_date)
         steps = [
             (f"load_staging:{table}", sheet, table,
-             partial(tasks.load_staging, conn, sheet, sheets.get(sheet), table, run_id))
+             partial(tasks.load_staging, conn, sheet, windowed.get(sheet), table, run_id,
+                     None if sheets.get(sheet) is None else len(sheets[sheet])))
             for sheet, table in config.STAGING_TABLES.items()
         ]
         steps += [

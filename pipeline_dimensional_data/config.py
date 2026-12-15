@@ -30,5 +30,12 @@ DIMENSIONS = [  # executed in this order
 
 FACT = {"table": "Fact_Orders", "sql": "update_fact.sql"}
 FACT_ERROR = {"table": "Fact_Error", "sql": "update_fact_error.sql"}
+# Staging date window: only orders with OrderDate in [start_date, end_date] (both ends
+# inclusive) are staged, and only the order lines of those orders. Every other sheet is
+# master data and is staged in full, because the dimensions need all of it.
+ORDERS_SHEET = "Orders"
+ORDER_DETAILS_SHEET = "OrderDetails"
+ORDER_DATE_COLUMN = "OrderDate"
+ORDER_ID_COLUMN = "OrderID"
 
 QUERIES_DIR = Path(__file__).parent / "queries"
