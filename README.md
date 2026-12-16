@@ -36,6 +36,7 @@ Anahit (anazaretian): tasks, flow, config.
 8. [Testing](#8-testing)
 9. [Design decisions](#9-design-decisions)
 10. [Troubleshooting](#10-troubleshooting)
+11. [Power BI dashboard (bonus)](#11-power-bi-dashboard-bonus)
 
 ---
 
@@ -102,6 +103,8 @@ tests/
   test_integration.py                                                          end-to-end tests (Docker SQL Server)
 logs/
   logs_dimensional_data_pipeline.txt   written at runtime
+dashboard/
+  group4_dashboard.pbix         Power BI dashboard on ORDER_DDS_DOCKER (bonus)
 ```
 
 ---
@@ -396,14 +399,6 @@ identifiers matching `^[A-Za-z_][A-Za-z0-9_]*$`; all values are passed as bound 
 
 ---
 
-## 11. Power BI dashboard (bonus)
-
-`powerbi/group4_dashboard.pbip` (Power BI Desktop project) reads `ORDER_DDS_DOCKER` from the Docker SQL Server
-(port 14333; change the server in Transform data → Data source settings if yours differs). Pages:
-**Sales overview**, **Products & suppliers**, **Employees & shipping**, plus three drillthrough pages
-(Customer country, Supplier, Shipper detail). Previews: `powerbi/page1_sales_overview.png`,
-`powerbi/page2_products_suppliers.png`, `powerbi/page3_employees_shipping.png`.
-
 ## 10. Troubleshooting
 
 | Problem | Fix |
@@ -417,3 +412,31 @@ identifiers matching `^[A-Za-z_][A-Za-z0-9_]*$`; all values are passed as bound 
 | `There is insufficient system memory` / error 17300 | give Docker Desktop more memory (Settings → Resources) or stop other containers |
 | Tables missing in `ORDER_DDS_DOCKER` | `docker compose --env-file .env -f docker/docker-compose.yml logs sqlserver-init`, then `up -d` again (the scripts are idempotent) |
 | Run `FAILED` at `validate_staging:...` | more than 20 % of that sheet is invalid; see `audit.quarantine` and the WARNING lines in the log |
+
+---
+
+## 11. Power BI dashboard (bonus)
+
+`dashboard/group4_dashboard.pbix` reads the dimensional database `ORDER_DDS_DOCKER` from the Docker SQL Server
+(import mode, so the data is saved in the file and the report opens without a database connection).
+To refresh it against your own container: Home → Transform data → Data source settings → change the server
+(for example `localhost,14333`) → Refresh.
+
+| Page | Visuals | Slicers |
+|---|---|---|
+| Sales overview | 4 KPI cards, sales by category (bar), sales by month with 3-month average (line), share of sales by customer country (treemap) | Year, Category |
+| Products & suppliers | 4 KPI cards, share of sales by discount level (donut), sales by supplier country (columns), share of sales sold with a discount by month (line) | Year, Supplier country |
+| Employees & shipping | 4 KPI cards, late shipments % by employee (bar), freight by shipper (columns), sales by employee and year (matrix) | Year, Employee |
+| Customer country detail (drill-through) | customers with orders, sales and late shipments % (table), where the country's sales come from (decomposition tree) | Year, Shipper |
+
+- **Tooltip:** hovering a bar in *Sales ($) by category* shows the *Category tooltip* page (sales, orders,
+  average order value and discounted share of that category).
+- **Drill-through:** right-click a country in the treemap → *Drill through* → *Customer country detail*;
+  the *Back* button returns to the overview.
+- **Reset all slicers:** a button on every page.
+- **Date Intelligence measures:** `m_Sales_YTD`, `m_Sales_QTD`, `m_Sales_MTD`, `m_Sales_PY`, `m_Sales_PY_YTD`,
+  `m_Sales_YoY_%`, `m_Sales_YTD_YoY_%`, `m_Sales_PM`, `m_Sales_PMTD`, `m_Sales_Rolling_3M`,
+  `m_Sales_Rolling_3M_Avg`, `m_Sales_Fiscal_YTD`.
+- **CALCULATE() + FILTER() measures:** `m_Sales_Discontinued`, `m_Sales_Discounted`, `m_Sales_USA`,
+  `m_Sales_Beverages`, `m_Orders_Late`, `m_Orders_Not_Shipped`, `m_Sales_Big_Orders`, `m_Sales_PY_YTD`.
+- May 1998 contains only 6 days of orders, so it is marked as a partial month on the monthly line chart.
